@@ -26,7 +26,7 @@ const statusMap: Record<string, string> = {
 const getDynamicHeaders = (data: any[]) => {
   const extraKeys = new Set<string>();
   data.forEach(row => {
-    (row.dataValues || []).forEach((dv: any) => {
+    (row.tableShow || []).forEach((dv: any) => {
       if (dv.displayName) extraKeys.add(dv.displayName);
     });
   });
@@ -111,7 +111,7 @@ const EventTable: React.FC<EventTableProps> = ({
             {/* <td>{statusMap[row.status] || row.status || "待审核"}</td> */}
             {dynamicHeaders.map(h => (
               <td key={h.key}>
-                {(row.dataValues || []).find((dv: any) => dv.displayName === h.label)?.valueName ?? ""}
+                {(row.tableShow || []).find((dv: any) => dv.displayName === h.label)?.valueName ?? ""}
               </td>
             ))}
             <td>

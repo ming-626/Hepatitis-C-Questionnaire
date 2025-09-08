@@ -1,0 +1,12 @@
+{
+  "name": "My DHIS2 React App",
+  "version": "1.0.0",
+  "description": "A custom React app for DHIS2 without d2",
+  "manifestVersion": "1.0",
+  "launchPath": "index.html",
+  "activities": {
+    "app": {
+      "href": "*"
+    }
+  }
+}

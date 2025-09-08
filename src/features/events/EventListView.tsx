@@ -78,6 +78,8 @@ export const EventListView: React.FC<{ selectedProgramId: string }> = ({ selecte
   const [filters, setFilters] = useState<any>({ programId: selectedProgramId, page: 1, pageSize: 10 });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showAudit, setShowAudit] = useState(false);
+  const [showRejectReason, setShowRejectReason] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
   const [eventRowMap, setEventRowMap] = useState<Record<string, any>>({});
   const [resultOpen, setResultOpen] = useState(false);
   const [resultTitle, setResultTitle] = useState("");
@@ -128,7 +130,7 @@ export const EventListView: React.FC<{ selectedProgramId: string }> = ({ selecte
   };
 
   // 更健壮地构建事件更新负载，确保包含 programStage、orgUnit、program 与 occurredAt
-  const getSingleEventPayload = (row: any, statusValue: string) => {
+  const getSingleEventPayload = (row: any, statusValue: string, notes?: string) => {
     if (!row) return null;
 
     // 1) programStage: 优先使用接口返回的 programStage（已由服务层补充）
@@ -149,14 +151,22 @@ export const EventListView: React.FC<{ selectedProgramId: string }> = ({ selecte
 
     if (!programStage || !program || !orgUnit || !occurredAt) return null;
 
-    return {
+    const payload: any = {
       event: row.event,
       programStage,
       orgUnit,
       program,
       occurredAt,
-      dataValues: [{ dataElement: AUDIT_STATUS_DE_ID, value: statusValue }]
+      dataValues: [...row.dataValues.filter(item => item.dataElement !== "fYKOEbYKtCP"), { dataElement: AUDIT_STATUS_DE_ID, value: statusValue }]
     };
+
+    if (notes) {
+      payload.notes = [{ value: notes }];
+    }
+
+    return payload;
+
+
   };
 
   // 解析服务端导入错误信息
@@ -198,7 +208,7 @@ export const EventListView: React.FC<{ selectedProgramId: string }> = ({ selecte
   };
 
   // 统一执行申请/审核，展示可复制结果
-  const batchUpdate = async (statusValue: string, actionTitle: string) => {
+  const batchUpdate = async (statusValue: string, actionTitle: string, notes?: string) => {
     if (selectedIds.length === 0) {
       setResultTitle(`${actionTitle}结果`);
       setResultText(`请先选择要${actionTitle}的数据行！`);
@@ -213,7 +223,7 @@ export const EventListView: React.FC<{ selectedProgramId: string }> = ({ selecte
 
     for (const eventId of selectedIds) {
       const row = eventRowMap[eventId];
-      const eventPayload = getSingleEventPayload(row, statusValue);
+      const eventPayload = getSingleEventPayload(row, statusValue, notes);
       if (!eventPayload) {
         fail++;
         errorDetails.push({ id: eventId, reason: "构建事件负载失败（缺少 programStage/orgUnit/occurredAt）" });
@@ -260,6 +270,8 @@ export const EventListView: React.FC<{ selectedProgramId: string }> = ({ selecte
     refetch();
     setSelectedIds([]);
     setShowAudit(false);
+    setShowRejectReason(false);
+    setRejectReason("");
   };
 
   const handleApply = async () => {
@@ -277,7 +289,15 @@ export const EventListView: React.FC<{ selectedProgramId: string }> = ({ selecte
   };
 
   const handleAuditSubmit = async (status: "2" | "3") => {
-    await batchUpdate(status, status === "3" ? "审核通过" : "审核不通过");
+    if (status === "2") {
+      setShowRejectReason(true);
+    } else {
+      await batchUpdate(status, status === "3" ? "审核通过" : "审核不通过");
+    }
+  };
+
+  const handleRejectConfirm = async () => {
+    await batchUpdate("2", "审核不通过", rejectReason);
   };
 
   const AuditDialog = () => (
@@ -313,6 +333,61 @@ export const EventListView: React.FC<{ selectedProgramId: string }> = ({ selecte
         <button onClick={() => setShowAudit(false)} style={{ float: "right" }}>
           取消
         </button>
+      </div>
+    </div>
+  );
+
+  const RejectReasonDialog = () => (
+    <div
+      style={{
+        position: "fixed",
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+        background: "rgba(0,0,0,0.1)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        zIndex: 1000
+      }}
+    >
+      <div style={{ background: "#fff", padding: 20, borderRadius: 8, minWidth: 420 }}>
+        <p>输入审核不通过原因</p>
+        <input
+          value={rejectReason}
+          onChange={(e) => setRejectReason(e.target.value)}
+          autoFocus
+          placeholder="请输入审核不通过原因"
+          style={{
+            width: "100%",
+            minHeight: "40px",
+            margin: "16px 0",
+            padding: "8px",
+            border: "1px solid #ddd",
+            borderRadius: 5,
+            outline: "none",
+            borderColor: "#aaa",
+            color: "#333"
+          }}
+        />
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <button
+            onClick={() => {
+              setShowRejectReason(false);
+              setRejectReason("");
+            }}
+            style={{ marginRight: 16 }}
+          >
+            取消
+          </button>
+          <button
+            onClick={handleRejectConfirm}
+            style={{ background: "#fff8e1", color: "#e08e00", fontWeight: "bold" }}
+          >
+            确认
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -353,6 +428,7 @@ export const EventListView: React.FC<{ selectedProgramId: string }> = ({ selecte
         onPageSizeChange={handlePageSizeChange}
       />
       {showAudit && <AuditDialog />}
+      {showRejectReason && <RejectReasonDialog />}
       <ResultModal open={resultOpen} title={resultTitle} text={resultText} onClose={() => setResultOpen(false)} />
     </div>
   );

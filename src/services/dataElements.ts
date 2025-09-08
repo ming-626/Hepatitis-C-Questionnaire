@@ -16,7 +16,7 @@ export async function getDataElementsMap(): Promise<Record<string, any>> {
 let metadataCache: Record<string, any>[] = [];
 
 // 获取元数据中的programStageDataElements
-export async function getProgramStageDataElements(programId): Promise<Record<string, any>[]> {
+export async function getHaveDataElements(programId): Promise<Record<string, any>[]> {
   if (metadataCache.length > 0) {
     return metadataCache;
   }

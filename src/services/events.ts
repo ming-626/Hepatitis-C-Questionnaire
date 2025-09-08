@@ -1,7 +1,7 @@
 import { fetchWithAuth } from "./http";
 import { 
   getDataElementsMap, 
-  getProgramStageDataElements,
+  getHaveDataElements,
   filterAndMergeData } from "./dataElements";
 import { getOrgUnits } from "./orgUnits";
 
@@ -40,11 +40,11 @@ export async function getEventsList(filters: Filters) {
   // 预热机构映射缓存，确保名称可解析
   await getOrgUnits();
   const dataElementsMap = await getDataElementsMap();
-  const titleData = await getProgramStageDataElements(filters.programId);
+  const titleData = await getHaveDataElements(filters.programId);
   const events = (res.events || []).map((event: any) => {
     const orgUnitName = window.__ORG_UNIT_NAME_RESOLVER__?.(event.orgUnit) || event.orgUnit;
     const fAndM = filterAndMergeData(event.dataValues, titleData)
-    const dataValues =  (fAndM || event.dataValues || []).map((dv: any) => ({
+    const tableShow =  (fAndM || event.dataValues || []).map((dv: any) => ({
         ...dv,
         displayName: dataElementsMap[dv.dataElement]?.name || dv.dataElement,
         valueName: dv.dataElement == "fYKOEbYKtCP" ? statusMap[dv.value]||dv.value:dv.value
@@ -56,7 +56,8 @@ export async function getEventsList(filters: Filters) {
       occurredAt: event.occurredAt,
       status: event.status,
       statusText: event.status,
-      dataValues: dataValues,
+      dataValues: event.dataValues,
+      tableShow: tableShow,
     };
   });
 
