@@ -4,6 +4,7 @@ import {
   getHaveDataElements,
   filterAndMergeData } from "./dataElements";
 import { getOrgUnits } from "./orgUnits";
+import { getOptionSetsMap } from '../hooks/optionSets';
 
 type Filters = {
   orgUnits?: string[];
@@ -11,12 +12,6 @@ type Filters = {
   dateRange?: { start?: string; end?: string };
   pageSize?: number | string;
   page?: number | string;
-};
-
-const statusMap: Record<string, string> = {
-  "1": "待审核",
-  "2": "待修改",
-  "3": "已审核"
 };
 
 // 获取事件（阶段）数据列表（API-08）
@@ -37,17 +32,21 @@ export async function getEventsList(filters: Filters) {
 
   const url = `/tracker/events?${params.toString()}`;
   const res = await fetchWithAuth(url);
+  const optionMap = await getOptionSetsMap();
   // 预热机构映射缓存，确保名称可解析
   await getOrgUnits();
   const dataElementsMap = await getDataElementsMap();
   const titleData = await getHaveDataElements(filters.programId);
+  console.log(111,titleData)
   const events = (res.events || []).map((event: any) => {
     const orgUnitName = window.__ORG_UNIT_NAME_RESOLVER__?.(event.orgUnit) || event.orgUnit;
     const fAndM = filterAndMergeData(event.dataValues, titleData)
     const tableShow =  (fAndM || event.dataValues || []).map((dv: any) => ({
         ...dv,
         displayName: dataElementsMap[dv.dataElement]?.name || dv.dataElement,
-        valueName: dv.dataElement == "fYKOEbYKtCP" ? statusMap[dv.value]||dv.value:dv.value
+        valueName: dv.optionSetId 
+        ? optionMap[dv.optionSetId]?.options.find(opt => opt.code === dv.value)?.name || dv.value
+        : dv.value
       }))
     return {
       ...event,

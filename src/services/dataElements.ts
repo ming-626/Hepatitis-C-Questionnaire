@@ -42,27 +42,38 @@ export async function getHaveDataElements(programId): Promise<Record<string, any
 }
 
 export function filterAndMergeData(dataValues: any[], titleData: any[]): any[] {
-  // 收集titleData中的所有id
-  const titleIds = titleData.map(item => item.id);
-  
-  // 先过滤dataValues中匹配titleData.id的记录
-  const filteredData = dataValues.filter(item => titleIds.includes(item.dataElement));
-  
-  // 保留value值
+  // 创建titleData的id到optionSet.id的映射
+  const titleOptionSetMap = new Map();
+  titleData.forEach(item => {
+    if (item.optionSet) {
+      titleOptionSetMap.set(item.id, item.optionSet.id);
+    }
+  });
+
+  // 过滤dataValues中匹配titleData.id的记录
+  const filteredData = dataValues.filter(item => 
+    titleOptionSetMap.has(item.dataElement)
+  );
+
+  // 处理过滤后的数据，添加optionSetId
   const result = filteredData.map(item => ({
     ...item,
-    // 确保其他字段不变
+    optionSetId: titleOptionSetMap.get(item.dataElement)
   }));
 
   // 添加titleData中有但dataValues中没有的记录
-  const missingIds = titleIds.filter(id => !dataValues.some(item => item.dataElement === id));
+  const missingIds = Array.from(titleOptionSetMap.keys()).filter(
+    id => !dataValues.some(item => item.dataElement === id)
+  );
+
   missingIds.forEach(id => {
     result.push({
       dataElement: id,
-      value: null, // 值为空
-      // 其他字段可以添加默认值或保持为undefined
+      value: null,
+      optionSetId: titleOptionSetMap.get(id)
     });
   });
 
   return result;
 }
+
