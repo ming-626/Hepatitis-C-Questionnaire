@@ -42,35 +42,34 @@ export async function getHaveDataElements(programId): Promise<Record<string, any
 }
 
 export function filterAndMergeData(dataValues: any[], titleData: any[]): any[] {
+  // 收集titleData中的所有id
+  const titleIds = titleData.map(item => item.id);
+  
+  // 先过滤dataValues中匹配titleData.id的记录
+  const filteredData = dataValues.filter(item => titleIds.includes(item.dataElement));
+
   // 创建titleData的id到optionSet.id的映射
   const titleOptionSetMap = new Map();
   titleData.forEach(item => {
-    if (item.optionSet) {
-      titleOptionSetMap.set(item.id, item.optionSet.id);
-    }
+    titleOptionSetMap.set(item.id, {
+    optionSetId: item.optionSet?.id || '',
+    displayName: item.displayName
+    });
   });
-
-  // 过滤dataValues中匹配titleData.id的记录
-  const filteredData = dataValues.filter(item => 
-    titleOptionSetMap.has(item.dataElement)
-  );
-
-  // 处理过滤后的数据，添加optionSetId
+  
+  // 保留value值
   const result = filteredData.map(item => ({
     ...item,
-    optionSetId: titleOptionSetMap.get(item.dataElement)
+    ...titleOptionSetMap.get(item.dataElement),
   }));
 
   // 添加titleData中有但dataValues中没有的记录
-  const missingIds = Array.from(titleOptionSetMap.keys()).filter(
-    id => !dataValues.some(item => item.dataElement === id)
-  );
-
+  const missingIds = titleIds.filter(id => !dataValues.some(item => item.dataElement === id));
   missingIds.forEach(id => {
     result.push({
       dataElement: id,
       value: null,
-      optionSetId: titleOptionSetMap.get(id)
+      ...titleOptionSetMap.get(id)
     });
   });
 

@@ -1,6 +1,5 @@
 import { fetchWithAuth } from "./http";
 import { 
-  getDataElementsMap, 
   getHaveDataElements,
   filterAndMergeData } from "./dataElements";
 import { getOrgUnits } from "./orgUnits";
@@ -23,6 +22,13 @@ export async function getEventsList(filters: Filters) {
   if (filters.programId) params.append("program", filters.programId);
   if (filters.dateRange?.start) params.append("occurredAfter", filters.dateRange.start);
   if (filters.dateRange?.end) params.append("occurredBefore", filters.dateRange.end);
+  
+  // 添加高级查询参数
+  Object.keys(filters).forEach(key => {
+    if (key.startsWith('filter_')) {
+      params.append("filter", filters[key]);
+    }
+  });
 
   // 补充 program 与 programStage 字段，便于后续UPDATE时构建有效负载
   params.append("fields", "event,status,deleted,dataValues,orgUnit,occurredAt,program,programStage");
@@ -35,15 +41,13 @@ export async function getEventsList(filters: Filters) {
   const optionMap = await getOptionSetsMap();
   // 预热机构映射缓存，确保名称可解析
   await getOrgUnits();
-  const dataElementsMap = await getDataElementsMap();
+  // const dataElementsMap = await getDataElementsMap();
   const titleData = await getHaveDataElements(filters.programId);
-  console.log(111,titleData)
   const events = (res.events || []).map((event: any) => {
     const orgUnitName = window.__ORG_UNIT_NAME_RESOLVER__?.(event.orgUnit) || event.orgUnit;
     const fAndM = filterAndMergeData(event.dataValues, titleData)
-    const tableShow =  (fAndM || event.dataValues || []).map((dv: any) => ({
+    const tableShow =  (fAndM || []).map((dv: any) => ({
         ...dv,
-        displayName: dataElementsMap[dv.dataElement]?.name || dv.dataElement,
         valueName: dv.optionSetId 
         ? optionMap[dv.optionSetId]?.options.find(opt => opt.code === dv.value)?.name || dv.value
         : dv.value

@@ -10,6 +10,7 @@ interface FiltersBarProps {
   filters: any;
   onChange: (filters: any) => void;
   onSearch: () => void;
+  onAdvancedSearch: () => void;
 }
 
 export const FiltersBar: React.FC<FiltersBarProps> = ({
@@ -19,6 +20,7 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
   filters,
   onChange,
   onSearch,
+  onAdvancedSearch,
 }) => {
   // 当传入的 programs 仅包含一个选中的项目时，锁定选择器
   const lockProgram = useMemo(() => programs.length === 1, [programs]);
@@ -49,6 +51,14 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
         onChange={auditStatus => onChange({ ...filters, auditStatus })}
       />
       <button onClick={onSearch} style={{ marginLeft: 8 }}>查询</button>
+      {onAdvancedSearch && (
+        <button
+          onClick={onAdvancedSearch}
+          style={{ marginLeft: 8 }}
+        >
+          高级查询
+        </button>
+      )}
       <button onClick={() => onChange({ programId: lockProgram ? programs[0]?.id : "" })} style={{ marginLeft: 8 }}>重置</button>
     </div>
   );

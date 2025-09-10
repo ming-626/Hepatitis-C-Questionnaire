@@ -6,7 +6,9 @@ import { TableContainer } from "../../components/table/TableContainer";
 import { useEventsList } from "../../hooks/useEventsList";
 import { usePrograms } from "../../hooks/usePrograms";
 import { fetchWithAuth } from "../../services/http";
-
+import { AdvancedSearchDialog } from "../../components/filters/AdvancedSearchDialog";
+import { getHaveDataElements } from "../../services/dataElements";
+import { getOptionSetsMap } from '../../hooks/optionSets';
 const AUDIT_STATUS_DE_ID = "fYKOEbYKtCP";
 
 function todayDate(): string {
@@ -90,6 +92,12 @@ export const EventListView: React.FC<{ selectedProgramId: string }> = ({ selecte
     () => (programsRaw || []).filter((p: any) => p.id === selectedProgramId),
     [programsRaw, selectedProgramId]
   );
+
+  // 新增state
+  const [showAdvancedSearch, setShowAdvancedSearch] = useState(false);
+  const [queryData, setQueryData] = useState<any[]>([]);
+  const [optionSets, setOptionSets] = useState<Record<string, any>>({});
+
 
   useEffect(() => {
     setFilters((prev: any) => ({ ...prev, programId: selectedProgramId, page: 1 }));
@@ -403,6 +411,53 @@ export const EventListView: React.FC<{ selectedProgramId: string }> = ({ selecte
     });
   }, [data, filters.auditStatus]);
   
+  // 新增获取查询字段的方法
+  useEffect(() => {
+    const fetchQueryFields = async () => {
+      try {
+        // 这里替换为实际获取查询字段的API
+        const titleData = await getHaveDataElements(selectedProgramId);
+        setQueryData(titleData || []);
+        
+        // 获取所有需要的optionSets
+        const neededOptionSets = titleData
+          .filter((f: any) => f.optionSet)
+          .map((f: any) => f.optionSet.id);
+        
+        if (neededOptionSets.length > 0) {
+          const optionSetsRes = await getOptionSetsMap();
+          setOptionSets(optionSetsRes);
+        }
+      } catch (error) {
+        console.error('Failed to fetch query fields', error);
+        setQueryData([]);
+      }
+    };
+    
+    fetchQueryFields();
+  }, []);
+
+  // 新增处理高级查询的方法
+  const handleAdvancedSearch = (advancedFilters: Record<string, { type: string; value: string }>) => {
+    const newFilters = { ...filters };
+    
+    // 先清除之前的高级查询参数
+    Object.keys(newFilters).forEach(key => {
+      if (key.startsWith('filter_')) {
+        delete newFilters[key];
+      }
+    });
+    
+    // 添加新的高级查询参数
+    Object.entries(advancedFilters).forEach(([fieldId, { type, value }]) => {
+      if (value) {
+        newFilters[`filter_${fieldId}`] = `${fieldId}:${type}:${value}`;
+      }
+    });
+    
+    setFilters(newFilters);
+    refetch();
+  };
   return (
     <div className="event-list-view">
       <FiltersBar
@@ -412,6 +467,7 @@ export const EventListView: React.FC<{ selectedProgramId: string }> = ({ selecte
         filters={filters}
         onChange={(f) => setFilters({ ...f, programId: selectedProgramId })}
         onSearch={handleSearch}
+        onAdvancedSearch={() => setShowAdvancedSearch(true)}
       />
       <ActionBar type="event" filters={filters} onRefresh={refetch} onApply={handleApply} onAudit={handleAudit} />
       {/* {selectedIds.length == 0 && ( 
@@ -430,6 +486,15 @@ export const EventListView: React.FC<{ selectedProgramId: string }> = ({ selecte
       {showAudit && <AuditDialog />}
       {showRejectReason && <RejectReasonDialog />}
       <ResultModal open={resultOpen} title={resultTitle} text={resultText} onClose={() => setResultOpen(false)} />
+      {showAdvancedSearch && (
+        <AdvancedSearchDialog
+          open={showAdvancedSearch}
+          queryData={queryData}
+          optionSets={optionSets}
+          onClose={() => setShowAdvancedSearch(false)}
+          onConfirm={handleAdvancedSearch}
+        />
+      )}
     </div>
   );
 };
